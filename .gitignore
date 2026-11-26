@@ -8,3 +8,8 @@ model_step*.pt
 
 # Material de clase
 *.pptx
+
+# Scripts auxiliares y README de la carpeta gpu (solo locales)
+gpu/README.md
+gpu/*.sh
+gpu/*.ps1
