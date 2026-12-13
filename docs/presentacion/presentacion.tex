@@ -1,0 +1,298 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usefonttheme{serif}
+\definecolor{teal}{HTML}{B23A61}
+\definecolor{amber}{HTML}{D96C8A}
+\definecolor{softgray}{HTML}{FBEFF3}
+\definecolor{green}{HTML}{8F2949}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{frametitle}{fg=black,bg=white}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{alerted text}{fg=amber}
+\setbeamercolor{block title}{fg=white,bg=teal}
+\setbeamercolor{block body}{fg=black,bg=softgray}
+\setbeamercolor{alertblock title}{fg=white,bg=amber}
+\setbeamercolor{alertblock body}{fg=black,bg=softgray}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\insertframenumber\hspace{0.4cm}\vspace{0.25cm}}
+\setbeamertemplate{frametitle}{\vspace{0.25cm}\insertframetitle\par\vspace{0.1cm}\hrule height 0.7pt\vspace{0.2cm}}
+\title{DQN y PPO en MountainCar-v0}
+\author{Integrantes: Perez Martina, Rocca Santiago, Biasoni Natalí \quad Grupo \#:2}
+\institute{Universidad de Buenos Aires}
+\date{2026}
+\begin{document}
+\begin{frame}[plain]
+\titlepage
+\vspace{-4mm}
+\begin{block}{Abstract}\small
+Implementamos DQN y PPO sobre MountainCar-v0 a partir de CleanRL. Analizamos los componentes principales de ambos algoritmos y evaluamos el comportamiento aprendido. Luego aplicamos DQN a MinAtar Freeway, un entorno con una representación espacial más rica, y PPO a Reacher-v5, un brazo robótico con acciones continuas.
+\end{block}
+\end{frame}
+
+
+\begin{frame}{MountainCar-v0: el problema}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Estado continuo}$s_t=(x_t,v_t)$, con posición $x_t\in[-1.2,0.6]$ y velocidad $v_t\in[-0.07,0.07]$.\end{block}
+\begin{block}{Acciones discretas}$0$: izquierda, $1$: sin empuje, $2$: derecha.\end{block}
+\column{.48\textwidth}
+\begin{block}{Recompensa y finalización}El agente recibe $-1$ por paso. La meta es alcanzar $x_t\geq0.5$ antes del límite de 200 pasos.\end{block}
+\begin{alertblock}{Desafío}El motor no permite subir directamente: debe aprender a balancearse para acumular energía.\end{alertblock}
+\end{columns}
+\end{frame}
+
+\begin{frame}{De Q-Learning a DQN}
+Q-Learning estima el retorno futuro de ejecutar una acción en un estado:
+\[Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a]\]
+En MountainCar el estado es continuo, por lo que DQN reemplaza la tabla Q por una red neuronal:
+\[Q_\theta(s_t)=\begin{bmatrix}Q_\theta(s_t,0)&Q_\theta(s_t,1)&Q_\theta(s_t,2)\end{bmatrix}\]
+\begin{alertblock}{Interpretación}
+Las salidas son estimaciones de retornos futuros, no probabilidades ni recompensas inmediatas. Para explotar lo aprendido se elige $\arg\max_a Q_\theta(s_t,a)$.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Cómo aprende DQN}
+\begin{enumerate}
+\item Explorar mediante epsilon-greedy.
+\item Guardar transiciones en el replay buffer.
+\item Muestrear minibatches aleatorios.
+\item Actualizar la red Q minimizando el error temporal.
+\item Sincronizar periódicamente la target network.
+\end{enumerate}
+\begin{block}{Objetivo temporal}
+\[y_t=r_t+\gamma(1-d_t)\max_{a'}Q_{\mathrm{target}}(s_{t+1},a')\]
+\[\mathcal L(\theta)=\mathbb E[(y_t-Q_\theta(s_t,a_t))^2]\]
+\end{block}
+\end{frame}
+
+\begin{frame}{Implementación de DQN}
+\begin{columns}[T,onlytextwidth]
+\column{0.39\textwidth}
+\begin{block}{Base utilizada}
+Partimos del DQN de CleanRL y mantuvimos:
+\begin{itemize}
+\item Q-Network y Target Network.
+\item Replay Buffer.
+\item Epsilon-greedy.
+\item Objetivo de Bellman.
+\item Optimización con Adam.
+\end{itemize}
+\end{block}
+\column{0.57\textwidth}
+\begin{block}{Hiperparámetros utilizados}
+\centering\scriptsize
+\begin{tabular}{lr}
+\textbf{Hiperparámetro}&\textbf{Valor}\\\hline
+Pasos totales&500.000\\
+Learning rate&0,004\\
+Replay Buffer&10.000\\
+Batch size&128\\
+Factor $\gamma$&0,98\\
+Inicio del aprendizaje&1.000 pasos\\
+Entrenamiento&Cada 16 pasos\\
+Target Network&Cada 600 pasos\\
+Epsilon&$1\rightarrow0,05$\\
+Descenso de epsilon&20\,\%\\
+\end{tabular}
+\end{block}
+\end{columns}
+\begin{alertblock}{Ajuste realizado}\small
+Se ajustaron los hiperparámetros para favorecer la convergencia en MountainCar-v0, sin modificar la estructura central de DQN.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Resultados de DQN en MountainCar-v0}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}\begin{block}{Tasa de éxito}\centering{\Huge\textcolor{teal}{98\,\%}}\\[2mm]\small Últimos 100 episodios\end{block}
+\column{.31\textwidth}\begin{block}{Retorno medio}\centering{\Huge\textcolor{amber}{$-141{,}45$}}\\[2mm]\small Últimos 100 episodios\end{block}
+\column{.31\textwidth}\begin{block}{Mejor retorno}\centering{\Huge\textcolor{green}{$-86$}}\\[2mm]\small Mejor episodio\end{block}
+\end{columns}
+\vspace{3mm}
+\begin{block}{Interpretación}
+El agente alcanzó la meta de forma consistente hacia el final. Como el entorno entrega $-1$ por paso, un retorno menos negativo indica que llegó a la meta en menos pasos.
+\end{block}
+\small\textbf{Resumen:} 2.628 episodios, retorno medio total de $-190{,}22$ y longitud media de 141,45 pasos en los últimos 100 episodios.
+\end{frame}
+
+
+\begin{frame}{PPO: aprender una política directamente}
+PPO no aprende valores Q para elegir una acción máxima. El Actor aprende una distribución $\pi_\theta(a\mid s)$.
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}\begin{block}{Actor}Recibe $s=(x,v)$ y devuelve probabilidades para las tres acciones.\end{block}
+\column{.48\textwidth}\begin{block}{Critic}Estima $V_\phi(s)$, el retorno futuro esperado desde el estado.\end{block}
+\end{columns}
+\begin{alertblock}{Actor-Critic}El Critic no decide la acción. Proporciona una referencia para evaluar el resultado.\end{alertblock}
+\end{frame}
+
+\begin{frame}{Ventaja y actualización de PPO}
+\[A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s)\]
+\begin{itemize}
+\item $\hat A_t>0$: aumentar la probabilidad de la acción.
+\item $\hat A_t<0$: disminuir su probabilidad.
+\item PPO es on-policy: usa trayectorias de la política reciente.
+\end{itemize}
+\begin{block}{Objetivo con clipping}
+\[L^{\mathrm{CLIP}}(\theta)=\mathbb E_t[\min(r_t(\theta)\hat A_t,\operatorname{clip}(r_t(\theta),1-\epsilon,1+\epsilon)\hat A_t)]\]
+El clipping evita cambios demasiado grandes en una actualización.
+\end{block}
+\end{frame}
+
+\begin{frame}{PPO: MountainCar-v0}
+    \vspace{-0.25cm}
+    \begin{columns}[T, onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Arquitectura Actor-Critic}
+                \scriptsize
+                Estado: $s_t = (x_t, v_t)$ (posición y velocidad).
+                \begin{itemize}
+                    \setlength{\itemsep}{2pt}
+                    \item \textbf{Actor:} distribución categórica sobre 3 acciones:
+
+                    {\centering $\pi_\theta(a \mid s) = \operatorname{Categorical}(\text{logits})$ \par}
+
+                    \item \textbf{Critic:} estima el valor del estado $V_\phi(s)$.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Entrenamiento}
+                \scriptsize
+                \begin{itemize}
+                    \setlength{\itemsep}{2pt}
+                    \item Trayectorias recolectadas con 16 entornos paralelos.
+                    \item Cálculo de ventajas mediante GAE.
+                    \item Reutilización de cada \textit{batch} durante 4 épocas.
+                    \item \textit{Clipping} para limitar cambios bruscos de política.
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+
+    \vspace{-0.1cm}
+
+    \begin{block}{Hiperparámetros}
+        \scriptsize
+        \centering
+        \renewcommand{\arraystretch}{1.05}
+        \begin{tabular}{lr @{\hspace{1.2cm}} lr}
+            \textbf{Hiperparámetro} & \textbf{Valor} & \textbf{Hiperparámetro} & \textbf{Valor} \\ \hline
+            Pasos totales & $1.000.000$ & Factor $\gamma$ & $0,99$ \\
+            \textit{Learning rate} & $3 \times 10^{-4}$ & GAE $\lambda$ & $0,98$ \\
+            Entornos paralelos & $16$ & Épocas por \textit{batch} & $4$ \\
+            Pasos por \textit{rollout} & $16$ & \textit{Clipping} $\varepsilon$ & $0,2$ \\
+        \end{tabular}
+    \end{block}
+
+    \vspace{-0.1cm}
+
+    \begin{alertblock}{Resultados}
+        \scriptsize
+        \begin{columns}[onlytextwidth]
+            \begin{column}{0.32\textwidth}
+                \centering
+                \textbf{Retorno inicial:} {\normalsize $-200$}
+            \end{column}
+            \begin{column}{0.32\textwidth}
+                \centering
+                \textbf{Retorno final:} {\normalsize $\approx -120$}
+            \end{column}
+            \begin{column}{0.32\textwidth}
+                \centering
+                \textbf{Critic:} {\normalsize $R^2 \approx 1$}
+            \end{column}
+        \end{columns}
+
+        \vspace{0.08cm}
+        \centering
+        El agente mejora respecto del inicio y aprende a alcanzar la meta en episodios cada vez más cortos.
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{DQN: MinAtar Freeway}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{El juego}
+Una gallina tiene que cruzar una autopista esquivando autos. $+1$ por cada cruce; episodios de 2501 pasos.
+\end{block}
+\begin{block}{Estado}
+Grilla $10 \times 10 \times 7$ con canales binarios (gallina, autos y velocidades).
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Red}
+\centering
+$7{\times}10{\times}10 \xrightarrow{\ \text{Conv}(16,\,3\times3)\ } 16{\times}8{\times}8$\\[1mm]
+$\rightarrow \text{FC}(128) \rightarrow Q(s,\cdot) \in \mathbb{R}^6$
+\end{block}
+\begin{block}{Hiperparámetros}
+\footnotesize
+Los del ejemplo de MinAtar: RMSProp, lr $2{,}5\cdot10^{-4}$, buffer de 100.000, target cada 1000 pasos, $\varepsilon: 1 \rightarrow 0{,}1$ y pérdida de Huber.
+\end{block}
+\end{columns}
+\begin{alertblock}{}
+DQN mantiene \textit{Replay Buffer}, \textit{Target Network} y exploración $\varepsilon$-greedy.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{MinAtar Freeway: resultados}
+\begin{columns}[T,onlytextwidth]
+\column{.58\textwidth}
+\centering
+\includegraphics[width=\linewidth, height=0.68\textheight, keepaspectratio]{freeway_retorno.png}
+\column{.38\textwidth}
+\begin{block}{Retorno final}
+\centering{\Huge\textcolor{teal}{53,6}}\\[1mm]
+\small cruces por episodio\\(últimos 100)
+\end{block}
+\begin{alertblock}{Resultado}
+\small
+3 millones de pasos, una semilla. La mayor parte del aprendizaje ocurre en el primer millón; después se estabiliza cerca de la referencia del paper ($\approx 50$).
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+\begin{frame}{PPO: Reacher-v5}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{La tarea}
+Brazo de 2 articulaciones que tiene que llevar la punta a un objetivo. El objetivo cambia en cada episodio (50 pasos).
+\end{block}
+\begin{block}{Acción y recompensa}
+Acción: 2 torques en $[-1, 1]$.\\
+Recompensa: $-\text{distancia} - \lVert a \rVert^2$.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Cambio respecto de MountainCar}
+Acciones continuas: el \textit{Actor} pasa de una categórica a una gaussiana. GAE, clipping y \textit{Critic} quedan igual.
+\end{block}
+\begin{block}{Política}
+{\centering $\pi_\theta(a \mid s) = \mathcal{N}\big(\mu_\theta(s), \sigma\big)$ \par}
+\vspace{1mm}
+$\mu_\theta(s)$ sale de la red; $\log\sigma$ es un parámetro aparte, que no depende del estado.
+\end{block}
+\end{columns}
+\end{frame}
+
+\begin{frame}{PPO: Reacher-v5, resultados}
+\begin{columns}[T,onlytextwidth]
+\column{.58\textwidth}
+\centering
+\includegraphics[width=\linewidth, height=0.68\textheight, keepaspectratio]{reacher_retorno.png}
+\column{.38\textwidth}
+\begin{block}{Retorno final}
+\centering{\Huge\textcolor{teal}{$-5{,}7$}}\\[1mm]
+\small últimos 100 episodios\\(referencia: $-4$ a $-5$)
+\end{block}
+\begin{alertblock}{Resultado}
+\small
+1 millón de pasos, una semilla. $\sigma$ baja de 1 a 0,03 y la varianza explicada del \textit{Critic} llega a 0,99.
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+\end{document}

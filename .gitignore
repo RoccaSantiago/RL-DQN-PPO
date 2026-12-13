@@ -1,15 +1,20 @@
-# Entornos virtuales y cache de Python
 .venv/
 __pycache__/
 *.pyc
 
-# Checkpoints intermedios (solo se sube model_final.pt)
+# corridas nuevas (las que mostramos están en resultados/)
+runs/
 model_step*.pt
 
-# Material de clase
-*.pptx
+# auxiliares de LaTeX
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
 
-# Scripts auxiliares y README de la carpeta gpu (solo locales)
-gpu/README.md
-gpu/*.sh
-gpu/*.ps1
+# material de clase y archivos locales
+*.pptx
+/gpu/
+/presentacion/

@@ -1,0 +1,9 @@
+# torch se instala aparte, según la versión de CUDA
+numpy
+matplotlib
+pillow
+gymnasium[classic-control,mujoco]>=1.1
+minatar
+tyro
+tensorboard
+stable-baselines3
