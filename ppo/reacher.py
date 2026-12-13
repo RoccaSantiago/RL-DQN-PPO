@@ -1,20 +1,11 @@
 """
-PPO con accion continua sobre Reacher-v5 de MuJoCo (TP PPO - Opcion B).
+PPO con accion continua en Reacher-v5 (MuJoCo). Politica gaussiana: la red da la media
+y log(sigma) es un parametro aparte.
 
-Implementa las piezas vistas en la Clase 10:
-  - Rollout: se juntan `num_steps` pasos por entorno con la politica vieja (pi_old) fija.
-  - Ventaja con GAE(lambda), calculada hacia atras.
-  - Critico v_phi con target y_t = A_t + v(s_t) (opcionalmente con clip del valor).
-  - Ratio rho_t = exp(log pi_theta - log pi_old) y objetivo con clip (epsilon = 0.2).
-  - K epocas sobre el mismo batch, en minibatches.
-  - Monitoreo de KL aproximada y fraccion de ratios recortados (clipfrac).
-  - Politica gaussiana: la red da la media, y log(sigma) es un parametro aprendido.
+Basado en ppo_continuous_action.py de CleanRL.
 
-Uso:
-  Entrenar:  python ppo_reacher.py
-  Evaluar:   python ppo_reacher.py --eval runs/<carpeta>/model_final.pt --render
-
-Referencias: cleanrl/ppo_continuous_action.py, "The 37 Implementation Details of PPO".
+    python ppo/reacher.py
+    python ppo/reacher.py --eval runs/<carpeta>/model_final.pt --render
 """
 
 import argparse
@@ -30,7 +21,37 @@ import torch
 import torch.nn as nn
 from torch.distributions.normal import Normal
 
-from teclado import Teclado
+import sys
+
+
+class Teclado:
+    """Lee teclas de la consola sin frenar el entrenamiento (V muestra/oculta la ventana)."""
+
+    def __init__(self):
+        self.activo = sys.stdin is not None and sys.stdin.isatty()
+        self._windows = sys.platform.startswith("win")
+        if self._windows:
+            import msvcrt
+            self._msvcrt = msvcrt
+
+    def teclas(self):
+        if not self.activo:
+            return ""
+        out = ""
+        try:
+            if self._windows:
+                while self._msvcrt.kbhit():
+                    out += self._msvcrt.getwch().lower()
+            else:
+                import select
+                while select.select([sys.stdin], [], [], 0)[0]:
+                    linea = sys.stdin.readline()
+                    if not linea:
+                        break
+                    out += linea.strip().lower()
+        except Exception:
+            self.activo = False
+        return out
 
 
 # ----------------------------------------------------------------------------

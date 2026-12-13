@@ -1,19 +1,10 @@
 """
-DQN sobre MinAtar (TP DQN - Opcion A).
+DQN en MinAtar (por defecto Freeway).
 
-Implementa las piezas vistas en la Clase 9:
-  - Red Q convolucional (la del paper de MinAtar: 1 conv 3x3 + 1 capa oculta de 128).
-  - Replay buffer (rompe correlaciones y reusa transiciones).
-  - Red objetivo (target network) que se sincroniza cada `target_update_freq` pasos.
-  - Semi-gradiente: el target y se calcula sin gradiente.
-  - epsilon-greedy con decaimiento lineal.
-  - Opcional: Double DQN (--double-dqn): la red elige la accion y la target la evalua.
+Red y hiperparametros del paper de MinAtar (Young & Tian, 2019) y de su examples/dqn.py.
 
-Uso:
-  Entrenar:  python dqn_minatar.py --game freeway
-  Evaluar:   python dqn_minatar.py --eval runs/<carpeta>/model_final.pt --render
-
-Referencias: github.com/kenjyoung/MinAtar (examples/dqn.py), arXiv:1903.03176.
+    python dqn/minatar_freeway.py --game freeway
+    python dqn/minatar_freeway.py --eval runs/<carpeta>/model_final.pt --render
 """
 
 import argparse
@@ -29,7 +20,37 @@ import torch.nn as nn
 import torch.nn.functional as F
 from minatar import Environment
 
-from teclado import Teclado
+import sys
+
+
+class Teclado:
+    """Lee teclas de la consola sin frenar el entrenamiento (V muestra/oculta la ventana)."""
+
+    def __init__(self):
+        self.activo = sys.stdin is not None and sys.stdin.isatty()
+        self._windows = sys.platform.startswith("win")
+        if self._windows:
+            import msvcrt
+            self._msvcrt = msvcrt
+
+    def teclas(self):
+        if not self.activo:
+            return ""
+        out = ""
+        try:
+            if self._windows:
+                while self._msvcrt.kbhit():
+                    out += self._msvcrt.getwch().lower()
+            else:
+                import select
+                while select.select([sys.stdin], [], [], 0)[0]:
+                    linea = sys.stdin.readline()
+                    if not linea:
+                        break
+                    out += linea.strip().lower()
+        except Exception:
+            self.activo = False
+        return out
 
 
 # ----------------------------------------------------------------------------

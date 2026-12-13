@@ -1,5 +1,0 @@
-# torch se instala aparte en setup_gpu (con la version CUDA correcta)
-numpy
-matplotlib
-gymnasium[mujoco,classic-control]>=1.1
-minatar

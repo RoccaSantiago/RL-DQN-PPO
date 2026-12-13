@@ -1,22 +1,10 @@
 """
-PPO con accion discreta sobre MountainCar-v0 (TP PPO - implementacion minima).
+PPO en MountainCar-v0 con los hiperparametros de rl-baselines3-zoo (la consigna avisa que
+con los de por defecto no funciona): 16 entornos x 16 pasos, 4 epocas, lambda 0.98,
+observaciones y recompensas normalizadas.
 
-Las componentes que pide el TP (Clase 10):
-  - Rollout: `num_steps` pasos en cada uno de `num_envs` entornos con la politica vieja (pi_old) fija.
-  - Ventaja con GAE(lambda), calculada hacia atras.
-  - Ratio rho_t = exp(log pi_theta - log pi_old) y objetivo con clip (epsilon = 0.2).
-  - Critico v_phi con target y_t = A_t + v(s_t).
-  - K epocas sobre el mismo batch, en minibatches.
-  - Monitoreo: KL aproximada y fraccion de ratios recortados (clipfrac).
-  - Politica categorica: la red da un logit por accion (izquierda, nada, derecha).
-
-Hiperparametros: los de rl-baselines3-zoo (hyperparams/ppo.yml, MountainCar-v0), porque con
-los valores por defecto PPO no resuelve MountainCar: 16 entornos x 16 pasos, 4 epocas,
-gamma 0.99, lambda 0.98, sin bono de entropia, observaciones y recompensas normalizadas.
-
-Uso:
-  Entrenar:  python ppo_mountaincar.py
-  Evaluar:   python ppo_mountaincar.py --eval runs/<carpeta>/model_final.pt --render
+    python ppo/mountaincar_rlzoo.py
+    python ppo/mountaincar_rlzoo.py --eval runs/<carpeta>/model_final.pt --render
 """
 
 import argparse
@@ -32,7 +20,37 @@ import torch
 import torch.nn as nn
 from torch.distributions.categorical import Categorical
 
-from teclado import Teclado
+import sys
+
+
+class Teclado:
+    """Lee teclas de la consola sin frenar el entrenamiento (V muestra/oculta la ventana)."""
+
+    def __init__(self):
+        self.activo = sys.stdin is not None and sys.stdin.isatty()
+        self._windows = sys.platform.startswith("win")
+        if self._windows:
+            import msvcrt
+            self._msvcrt = msvcrt
+
+    def teclas(self):
+        if not self.activo:
+            return ""
+        out = ""
+        try:
+            if self._windows:
+                while self._msvcrt.kbhit():
+                    out += self._msvcrt.getwch().lower()
+            else:
+                import select
+                while select.select([sys.stdin], [], [], 0)[0]:
+                    linea = sys.stdin.readline()
+                    if not linea:
+                        break
+                    out += linea.strip().lower()
+        except Exception:
+            self.activo = False
+        return out
 
 
 # ----------------------------------------------------------------------------
