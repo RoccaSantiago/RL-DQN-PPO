@@ -16,5 +16,6 @@ model_step*.pt
 
 # material de clase y archivos locales
 *.pptx
+docs/consignas/
 /gpu/
 /presentacion/

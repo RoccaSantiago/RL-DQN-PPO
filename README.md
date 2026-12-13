@@ -42,7 +42,6 @@ resultados/                  curvas, CSV, logs de TensorBoard y modelos finales
 docs/
   presentacion/              slides (LaTeX y PDF)
   apuntes/                   apuntes de RL, MountainCar y PPO (Martina)
-  consignas/                 enunciados de los TP
 ```
 
 ## Cómo correrlo
